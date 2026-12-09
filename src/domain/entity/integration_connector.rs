@@ -1,22 +1,30 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
 use uuid::Uuid;
 
-use super::ConnectorKind;
-use super::ConnectorDirection;
-use super::ConnectorStatus;
 use super::AuditMetadata;
+use super::ConnectorDirection;
+use super::ConnectorKind;
+use super::ConnectorStatus;
 
-/// Strongly-typed ID for IntegrationConnector
+/// Strongly-typed ID for `IntegrationConnector`
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct IntegrationConnectorId(pub Uuid);
 
 impl IntegrationConnectorId {
-    pub fn new(id: Uuid) -> Self { Self(id) }
-    pub fn generate() -> Self { Self(Uuid::new_v4()) }
-    pub fn into_inner(self) -> Uuid { self.0 }
+    #[must_use]
+    pub fn new(id: Uuid) -> Self {
+        Self(id)
+    }
+    #[must_use]
+    pub fn generate() -> Self {
+        Self(Uuid::new_v4())
+    }
+    #[must_use]
+    pub fn into_inner(self) -> Uuid {
+        self.0
+    }
 }
 
 impl std::fmt::Display for IntegrationConnectorId {
@@ -33,23 +41,31 @@ impl std::str::FromStr for IntegrationConnectorId {
 }
 
 impl From<Uuid> for IntegrationConnectorId {
-    fn from(id: Uuid) -> Self { Self(id) }
+    fn from(id: Uuid) -> Self {
+        Self(id)
+    }
 }
 
 impl From<IntegrationConnectorId> for Uuid {
-    fn from(id: IntegrationConnectorId) -> Self { id.0 }
+    fn from(id: IntegrationConnectorId) -> Self {
+        id.0
+    }
 }
 
 impl AsRef<Uuid> for IntegrationConnectorId {
-    fn as_ref(&self) -> &Uuid { &self.0 }
+    fn as_ref(&self) -> &Uuid {
+        &self.0
+    }
 }
 
 impl std::ops::Deref for IntegrationConnectorId {
     type Target = Uuid;
-    fn deref(&self) -> &Self::Target { &self.0 }
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IntegrationConnector {
     pub id: Uuid,
     pub provider: String,
@@ -57,18 +73,24 @@ pub struct IntegrationConnector {
     pub direction: ConnectorDirection,
     pub status: ConnectorStatus,
     #[serde(default)]
-    #[sqlx(json)]
     pub metadata: AuditMetadata,
 }
 
 impl IntegrationConnector {
-    /// Create a builder for IntegrationConnector
+    /// Create a builder for `IntegrationConnector`
+    #[must_use]
     pub fn builder() -> IntegrationConnectorBuilder {
         <IntegrationConnectorBuilder as Default>::default()
     }
 
-    /// Create a new IntegrationConnector with required fields
-    pub fn new(provider: String, kind: ConnectorKind, direction: ConnectorDirection, status: ConnectorStatus) -> Self {
+    /// Create a new `IntegrationConnector` with required fields
+    #[must_use]
+    pub fn new(
+        provider: String,
+        kind: ConnectorKind,
+        direction: ConnectorDirection,
+        status: ConnectorStatus,
+    ) -> Self {
         Self {
             id: Uuid::new_v4(),
             provider,
@@ -80,60 +102,70 @@ impl IntegrationConnector {
     }
 
     /// Get the entity's unique identifier
+    #[must_use]
     pub fn id(&self) -> &Uuid {
         &self.id
     }
 
     /// Get a strongly-typed ID for this entity
+    #[must_use]
     pub fn typed_id(&self) -> IntegrationConnectorId {
         IntegrationConnectorId(self.id)
     }
 
     /// Get when this entity was created
+    #[must_use]
     pub fn created_at(&self) -> Option<&DateTime<Utc>> {
         self.metadata.created_at.as_ref()
     }
 
     /// Get when this entity was last updated
+    #[must_use]
     pub fn updated_at(&self) -> Option<&DateTime<Utc>> {
         self.metadata.updated_at.as_ref()
     }
 
     /// Check if this entity is soft deleted
+    #[must_use]
     pub fn is_deleted(&self) -> bool {
         self.metadata.deleted_at.is_some()
     }
 
     /// Check if this entity is active (not deleted)
+    #[must_use]
     pub fn is_active(&self) -> bool {
         self.metadata.deleted_at.is_none()
     }
 
     /// Get when this entity was deleted
+    #[must_use]
     pub fn deleted_at(&self) -> Option<&DateTime<Utc>> {
         self.metadata.deleted_at.as_ref()
     }
 
     /// Get who created this entity
+    #[must_use]
     pub fn created_by(&self) -> Option<&Uuid> {
         self.metadata.created_by.as_ref()
     }
 
     /// Get who last updated this entity
+    #[must_use]
     pub fn updated_by(&self) -> Option<&Uuid> {
         self.metadata.updated_by.as_ref()
     }
 
     /// Get who deleted this entity
+    #[must_use]
     pub fn deleted_by(&self) -> Option<&Uuid> {
         self.metadata.deleted_by.as_ref()
     }
 
     /// Get the current status
+    #[must_use]
     pub fn status(&self) -> &ConnectorStatus {
         &self.status
     }
-
 
     // ==========================================================
     // Partial Update
@@ -144,22 +176,29 @@ impl IntegrationConnector {
         for (key, value) in fields {
             match key.as_str() {
                 "provider" => {
-                    if let Ok(v) = serde_json::from_value(value) { self.provider = v; }
+                    if let Ok(v) = serde_json::from_value(value) {
+                        self.provider = v;
+                    }
                 }
                 "kind" => {
-                    if let Ok(v) = serde_json::from_value(value) { self.kind = v; }
+                    if let Ok(v) = serde_json::from_value(value) {
+                        self.kind = v;
+                    }
                 }
                 "direction" => {
-                    if let Ok(v) = serde_json::from_value(value) { self.direction = v; }
+                    if let Ok(v) = serde_json::from_value(value) {
+                        self.direction = v;
+                    }
                 }
                 "status" => {
-                    if let Ok(v) = serde_json::from_value(value) { self.status = v; }
+                    if let Ok(v) = serde_json::from_value(value) {
+                        self.status = v;
+                    }
                 }
                 _ => {} // ignore unknown fields
             }
         }
     }
-
 }
 
 impl super::Entity for IntegrationConnector {
@@ -179,8 +218,8 @@ impl backbone_core::PersistentEntity for IntegrationConnector {
         self.id.to_string()
     }
     fn set_entity_id(&mut self, id: String) {
-        if let Ok(uuid) = uuid::Uuid::parse_str(&id) {
-            self.id = uuid;
+        if let Ok(key) = uuid::Uuid::parse_str(&id) {
+            self.id = key;
         }
     }
     fn created_at(&self) -> Option<chrono::DateTime<chrono::Utc>> {
@@ -217,10 +256,10 @@ impl backbone_orm::EntityRepoMeta for IntegrationConnector {
     }
 }
 
-/// Builder for IntegrationConnector entity
+/// Builder for the `IntegrationConnector` entity
 ///
-/// Provides a fluent API for constructing IntegrationConnector instances.
-/// System fields (id, metadata, timestamps) are auto-initialized.
+/// Provides a fluent API for constructing `IntegrationConnector` instances.
+/// System fields (`id`, `metadata`, timestamps) are auto-initialized.
 #[derive(Debug, Clone, Default)]
 pub struct IntegrationConnectorBuilder {
     provider: Option<String>,
@@ -230,35 +269,43 @@ pub struct IntegrationConnectorBuilder {
 }
 
 impl IntegrationConnectorBuilder {
-    /// Set the provider field (required)
+    /// Set the `provider` field (required)
+    #[must_use]
     pub fn provider(mut self, value: String) -> Self {
         self.provider = Some(value);
         self
     }
 
-    /// Set the kind field (required)
+    /// Set the `kind` field (required)
+    #[must_use]
     pub fn kind(mut self, value: ConnectorKind) -> Self {
         self.kind = Some(value);
         self
     }
 
-    /// Set the direction field (default: `ConnectorDirection::default()`)
+    /// Set the `direction` field (default: `ConnectorDirection::default()`)
+    #[must_use]
     pub fn direction(mut self, value: ConnectorDirection) -> Self {
         self.direction = Some(value);
         self
     }
 
-    /// Set the status field (default: `ConnectorStatus::default()`)
+    /// Set the `status` field (default: `ConnectorStatus::default()`)
+    #[must_use]
     pub fn status(mut self, value: ConnectorStatus) -> Self {
         self.status = Some(value);
         self
     }
 
-    /// Build the IntegrationConnector entity
+    /// Build the `IntegrationConnector` entity
     ///
-    /// Returns Err if any required field without a default is missing.
+    /// # Errors
+    ///
+    /// Returns `Err` if any required field without a default is missing.
     pub fn build(self) -> Result<IntegrationConnector, String> {
-        let provider = self.provider.ok_or_else(|| "provider is required".to_string())?;
+        let provider = self
+            .provider
+            .ok_or_else(|| "provider is required".to_string())?;
         let kind = self.kind.ok_or_else(|| "kind is required".to_string())?;
 
         Ok(IntegrationConnector {

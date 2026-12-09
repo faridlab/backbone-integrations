@@ -66,8 +66,6 @@
 //! and the expire writes; with no scope bound they run unscoped and a
 //! decorated deployment refuses them (fail closed).
 
-use std::collections::HashSet;
-
 use chrono::{DateTime, Utc};
 use sqlx::{PgPool, Row};
 use tracing::{debug, warn};

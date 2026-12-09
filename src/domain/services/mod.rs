@@ -4,4 +4,3 @@
 //!
 //! Hand-written domain services live beside this file and are mounted by its extension.
 //! A model's declared rules are checked by its service's write guard.
-

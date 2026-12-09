@@ -37,7 +37,10 @@ impl CrudTestConfig {
 // ============================================================================
 
 /// Trait for entity-specific test data generation
-#[allow(async_fn_in_trait)]
+#[allow(
+    async_fn_in_trait,
+    reason = "the trait is used only inside this test crate, never as a public contract"
+)]
 pub trait TestDataGenerator: Send + Sync {
     fn generate_create_payload(&self, utils: &CommonUtils) -> Value;
     fn generate_update_payload(&self, id: &str, utils: &CommonUtils) -> Value;
@@ -53,7 +56,7 @@ pub trait TestDataGenerator: Send + Sync {
             .map(String::from)
     }
 
-    /// Seed required foreign-key parents; returns (payload_field, parent_id) overrides.
+    /// Seed required foreign-key parents; returns `(payload_field, parent_id)` overrides.
     /// Default: none. Overridden for entities with required intra-module FKs.
     async fn seed_dependencies(&self, _api: &ApiTest) -> Vec<(String, String)> {
         Vec::new()
@@ -66,14 +69,30 @@ pub async fn create_and_get_id<G: TestDataGenerator>(
     base_path: &str,
     generator: &G,
 ) -> Option<String> {
-    let utils = CommonUtils::default();
+    let utils = CommonUtils;
     let mut payload = generator.generate_create_payload(&utils);
     for (field, id) in generator.seed_dependencies(api).await {
         payload[field.as_str()] = json!(id);
     }
-    let response = api.post(base_path, &payload, None).await.ok()?;
-    let body = response.json_value().ok()?;
-    body.get("data").and_then(|d| d.get("id")).or_else(|| body.get("id")).and_then(|v| v.as_str()).map(String::from)
+    let response = match api.post(base_path, &payload, None).await {
+        Ok(response) => response,
+        Err(e) => {
+            eprintln!("seeding {base_path} failed: {e}");
+            return None;
+        }
+    };
+    let body = match response.json_value() {
+        Ok(body) => body,
+        Err(e) => {
+            eprintln!("seeding {base_path} answered a body that is not JSON: {e}");
+            return None;
+        }
+    };
+    body.get("data")
+        .and_then(|d| d.get("id"))
+        .or_else(|| body.get("id"))
+        .and_then(|v| v.as_str())
+        .map(String::from)
 }
 
 // ============================================================================
@@ -91,13 +110,13 @@ pub struct GenericCrudTest<G: TestDataGenerator> {
 
 impl<G: TestDataGenerator> GenericCrudTest<G> {
     pub fn new(config: CrudTestConfig, generator: G) -> Self {
-        let api_base_url = std::env::var("API_BASE_URL")
-            .unwrap_or_else(|_| "http://127.0.0.1:3000".to_string());
+        let api_base_url =
+            std::env::var("API_BASE_URL").unwrap_or_else(|_| "http://127.0.0.1:3000".to_string());
 
         Self {
             api_test: ApiTest::new(&config.entity_name, &api_base_url),
             config,
-            utils: CommonUtils::default(),
+            utils: CommonUtils,
             generator,
             created_ids: Vec::new(),
         }
@@ -107,27 +126,34 @@ impl<G: TestDataGenerator> GenericCrudTest<G> {
         format!("{}{}", self.config.base_path, suffix)
     }
 
-    /// Check if the API server is reachable and routes are registered
-    /// Returns (server_reachable, routes_registered)
-    async fn check_server_status(&self) -> (bool, bool) {
-        match self.api_test.get(&self.endpoint(""), None).await {
-            Ok(response) => {
-                // Server responded
-                let server_reachable = true;
-                // 404 means routes not registered, 2xx/4xx/5xx means routes exist
-                let routes_registered = response.status_code != 404;
-                (server_reachable, routes_registered)
-            }
-            Err(_) => {
-                // Connection failed - server not running
-                (false, false)
-            }
+    /// Fails the run when the collection cannot be reached: no server at `API_BASE_URL`,
+    /// no routes mounted at the path (404), or the request refused for lack of a token (401).
+    async fn preflight(&self) -> Option<TestResult> {
+        let test_name = format!("{} - Preflight", self.config.entity_name);
+        let path = self.endpoint("");
+        match self.api_test.get(&path, None).await {
+            Err(e) => Some(TestResult::failure(
+                &test_name,
+                format!(
+                    "API server not reachable at {} ({}); start the service or set API_BASE_URL",
+                    self.api_test.base_url(),
+                    e
+                ),
+            )),
+            Ok(response) if response.status_code == 404 => Some(TestResult::failure(
+                &test_name,
+                format!("routes not registered at {path} (HTTP 404)"),
+            )),
+            Ok(response) if response.status_code == 401 => Some(TestResult::failure(
+                &test_name,
+                format!(
+                    "{} answered 401: {}",
+                    path,
+                    crate::integration::framework::UNAUTHORIZED_HINT
+                ),
+            )),
+            Ok(_) => None,
         }
-    }
-
-    /// Create a skipped result for when server isn't available
-    fn skipped_result(&self, test_name: &str, reason: &str) -> TestResult {
-        TestResult::success(test_name, &format!("SKIPPED: {}", reason))
     }
 
     /// Test: List entities (GET /collection)
@@ -135,12 +161,10 @@ impl<G: TestDataGenerator> GenericCrudTest<G> {
         let test_name = format!("{} - List", self.config.entity_name);
 
         match self.api_test.get(&self.endpoint(""), None).await {
-            Ok(response) => self.api_test.create_result(
-                &test_name,
-                &response,
-                200,
-                "List endpoint works",
-            ),
+            Ok(response) => {
+                self.api_test
+                    .create_result(&test_name, &response, 200, "List endpoint works")
+            }
             Err(e) => TestResult::failure(&test_name, e.to_string()),
         }
     }
@@ -162,7 +186,8 @@ impl<G: TestDataGenerator> GenericCrudTest<G> {
                         }
                     }
                 }
-                self.api_test.create_result(&test_name, &response, 201, "Create works")
+                self.api_test
+                    .create_result(&test_name, &response, 201, "Create works")
             }
             Err(e) => TestResult::failure(&test_name, e.to_string()),
         }
@@ -172,8 +197,15 @@ impl<G: TestDataGenerator> GenericCrudTest<G> {
     pub async fn test_get_by_id(&self, id: &str) -> TestResult {
         let test_name = format!("{} - Get by ID", self.config.entity_name);
 
-        match self.api_test.get(&self.endpoint(&format!("/{}", id)), None).await {
-            Ok(response) => self.api_test.create_result(&test_name, &response, 200, "Get by ID works"),
+        match self
+            .api_test
+            .get(&self.endpoint(&format!("/{id}")), None)
+            .await
+        {
+            Ok(response) => {
+                self.api_test
+                    .create_result(&test_name, &response, 200, "Get by ID works")
+            }
             Err(e) => TestResult::failure(&test_name, e.to_string()),
         }
     }
@@ -186,8 +218,14 @@ impl<G: TestDataGenerator> GenericCrudTest<G> {
             payload[field.as_str()] = json!(pid);
         }
 
-        match self.api_test.put(&self.endpoint(&format!("/{}", id)), &payload, None).await {
-            Ok(response) => self.api_test.create_result(&test_name, &response, 200, "Update works"),
+        match self
+            .api_test
+            .put(&self.endpoint(&format!("/{id}")), &payload, None)
+            .await
+        {
+            Ok(response) => self
+                .api_test
+                .create_result(&test_name, &response, 200, "Update works"),
             Err(e) => TestResult::failure(&test_name, e.to_string()),
         }
     }
@@ -196,8 +234,14 @@ impl<G: TestDataGenerator> GenericCrudTest<G> {
     pub async fn test_delete(&self, id: &str) -> TestResult {
         let test_name = format!("{} - Delete", self.config.entity_name);
 
-        match self.api_test.delete(&self.endpoint(&format!("/{}", id)), None).await {
-            Ok(response) => self.api_test.create_result(&test_name, &response, 200, "Delete works"),
+        match self
+            .api_test
+            .delete(&self.endpoint(&format!("/{id}")), None)
+            .await
+        {
+            Ok(response) => self
+                .api_test
+                .create_result(&test_name, &response, 200, "Delete works"),
             Err(e) => TestResult::failure(&test_name, e.to_string()),
         }
     }
@@ -224,8 +268,15 @@ impl<G: TestDataGenerator> GenericCrudTest<G> {
         let test_name = format!("{} - Not Found", self.config.entity_name);
         let fake_id = Uuid::new_v4().to_string();
 
-        match self.api_test.get(&self.endpoint(&format!("/{}", fake_id)), None).await {
-            Ok(response) => self.api_test.create_result(&test_name, &response, 404, "Returns 404 for missing"),
+        match self
+            .api_test
+            .get(&self.endpoint(&format!("/{fake_id}")), None)
+            .await
+        {
+            Ok(response) => {
+                self.api_test
+                    .create_result(&test_name, &response, 404, "Returns 404 for missing")
+            }
             Err(e) => TestResult::failure(&test_name, e.to_string()),
         }
     }
@@ -234,8 +285,15 @@ impl<G: TestDataGenerator> GenericCrudTest<G> {
     pub async fn test_bulk_delete(&self, ids: &[String]) -> TestResult {
         let test_name = format!("{} - Bulk Delete", self.config.entity_name);
         let payload = serde_json::json!({ "ids": ids });
-        match self.api_test.post(&self.endpoint("/delete/bulk"), &payload, None).await {
-            Ok(response) => self.api_test.create_result(&test_name, &response, 200, "Bulk soft-delete works"),
+        match self
+            .api_test
+            .post(&self.endpoint("/delete/bulk"), &payload, None)
+            .await
+        {
+            Ok(response) => {
+                self.api_test
+                    .create_result(&test_name, &response, 200, "Bulk soft-delete works")
+            }
             Err(e) => TestResult::failure(&test_name, e.to_string()),
         }
     }
@@ -244,8 +302,15 @@ impl<G: TestDataGenerator> GenericCrudTest<G> {
     pub async fn test_bulk_restore(&self, ids: &[String]) -> TestResult {
         let test_name = format!("{} - Bulk Restore", self.config.entity_name);
         let payload = serde_json::json!({ "ids": ids });
-        match self.api_test.post(&self.endpoint("/restore/bulk"), &payload, None).await {
-            Ok(response) => self.api_test.create_result(&test_name, &response, 200, "Bulk restore works"),
+        match self
+            .api_test
+            .post(&self.endpoint("/restore/bulk"), &payload, None)
+            .await
+        {
+            Ok(response) => {
+                self.api_test
+                    .create_result(&test_name, &response, 200, "Bulk restore works")
+            }
             Err(e) => TestResult::failure(&test_name, e.to_string()),
         }
     }
@@ -254,8 +319,15 @@ impl<G: TestDataGenerator> GenericCrudTest<G> {
     pub async fn test_restore_all(&self) -> TestResult {
         let test_name = format!("{} - Restore All", self.config.entity_name);
         let payload = serde_json::json!({});
-        match self.api_test.post(&self.endpoint("/restore/all"), &payload, None).await {
-            Ok(response) => self.api_test.create_result(&test_name, &response, 200, "Restore all works"),
+        match self
+            .api_test
+            .post(&self.endpoint("/restore/all"), &payload, None)
+            .await
+        {
+            Ok(response) => {
+                self.api_test
+                    .create_result(&test_name, &response, 200, "Restore all works")
+            }
             Err(e) => TestResult::failure(&test_name, e.to_string()),
         }
     }
@@ -264,24 +336,8 @@ impl<G: TestDataGenerator> GenericCrudTest<G> {
     pub async fn run_all(&mut self) -> Vec<TestResult> {
         let mut results = Vec::new();
 
-        // Check if server is reachable and routes are registered
-        let (server_reachable, routes_registered) = self.check_server_status().await;
-
-        if !server_reachable {
-            let skip_reason = "API server not reachable. Set API_BASE_URL and ensure server is running.";
-            results.push(self.skipped_result(&format!("{} - List", self.config.entity_name), skip_reason));
-            results.push(self.skipped_result(&format!("{} - Create", self.config.entity_name), skip_reason));
-            results.push(self.skipped_result(&format!("{} - Invalid Create", self.config.entity_name), skip_reason));
-            results.push(self.skipped_result(&format!("{} - Not Found", self.config.entity_name), skip_reason));
-            return results;
-        }
-
-        if !routes_registered {
-            let skip_reason = "Routes not registered. Module may not be integrated in the app yet.";
-            results.push(self.skipped_result(&format!("{} - List", self.config.entity_name), skip_reason));
-            results.push(self.skipped_result(&format!("{} - Create", self.config.entity_name), skip_reason));
-            results.push(self.skipped_result(&format!("{} - Invalid Create", self.config.entity_name), skip_reason));
-            results.push(self.skipped_result(&format!("{} - Not Found", self.config.entity_name), skip_reason));
+        if let Some(failure) = self.preflight().await {
+            results.push(failure);
             return results;
         }
 
@@ -291,10 +347,20 @@ impl<G: TestDataGenerator> GenericCrudTest<G> {
         // Create
         results.push(self.test_create().await);
 
-        // Get by ID (using created entity)
+        // Get by ID and Update need the row Create made
         if let Some(id) = self.created_ids.last() {
             results.push(self.test_get_by_id(id).await);
             results.push(self.test_update(id).await);
+        } else {
+            let reason = "Create returned no id";
+            results.push(TestResult::skipped(
+                format!("{} - Get by ID", self.config.entity_name),
+                reason,
+            ));
+            results.push(TestResult::skipped(
+                format!("{} - Update", self.config.entity_name),
+                reason,
+            ));
         }
 
         // Validation tests
