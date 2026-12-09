@@ -10,6 +10,9 @@ exclude = [".claude/", ".github/", "graphify-out/"]
 [lib]
 path = "src/lib.rs"
 
+[lints.rust]
+unsafe_code = "forbid"
+
 [dependencies]
 # -----------------------------------------------------------------------------
 # Backbone Framework crates
