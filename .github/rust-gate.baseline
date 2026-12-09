@@ -1,0 +1,9 @@
+# Rust quality ratchet (backbone-framework scripts/rust-gate.py).
+# Each count may only go down; lower it in the change that removes the findings.
+fmt_files=56
+clippy_errors=0
+clippy_warnings=30
+clippy_pedantic=629
+unwrap_expect=3
+schema_doctor=6
+schema_undeclared=6
