@@ -183,7 +183,7 @@ impl StateSigner {
         let payload = serde_json::to_vec(state)
             .map_err(|e| OauthError::State(format!("state serialization: {e}")))?;
         let mac = Hmac::<Sha256>::new_from_slice(&self.key)
-            .expect("hmac accepts any key length")
+            .map_err(|e| OauthError::State(format!("state signing key: {e}")))?
             .chain_update(&payload)
             .finalize()
             .into_bytes();
@@ -205,7 +205,7 @@ impl StateSigner {
             .decode(mac_b64)
             .map_err(|_| OauthError::State("malformed state signature".into()))?;
         let expected = Hmac::<Sha256>::new_from_slice(&self.key)
-            .expect("hmac accepts any key length")
+            .map_err(|e| OauthError::State(format!("state signing key: {e}")))?
             .chain_update(&payload)
             .finalize()
             .into_bytes();
@@ -684,6 +684,21 @@ impl IntegrationsOauthService {
                 .store
                 .read_token(company_id, &provider, &account_ref)
                 .await
+                .inspect_err(|err| {
+                    // No prior credential is the normal first connect; anything else means
+                    // the store could not answer and the old refresh token is not carried.
+                    let expected = [
+                        OAuthCredentialFailure::CODE_NOT_FOUND,
+                        OAuthCredentialFailure::CODE_NOT_ACTIVE,
+                        OAuthCredentialFailure::CODE_EXPIRED,
+                    ];
+                    if !expected.contains(&err.code.as_str()) {
+                        tracing::warn!(
+                            code = %err.code,
+                            "could not read the prior credential; its refresh token is not carried forward"
+                        );
+                    }
+                })
                 .ok()
                 .and_then(|prior| prior.refresh_token().map(str::to_string)),
         };
