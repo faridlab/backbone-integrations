@@ -5,5 +5,5 @@ clippy_errors=0
 clippy_warnings=30
 clippy_pedantic=629
 unwrap_expect=3
-schema_doctor=6
+schema_doctor=5
 schema_undeclared=6
