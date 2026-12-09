@@ -4,6 +4,6 @@ fmt_files=56
 clippy_errors=0
 clippy_warnings=30
 clippy_pedantic=629
-unwrap_expect=3
+unwrap_expect=0
 schema_doctor=5
 schema_undeclared=6

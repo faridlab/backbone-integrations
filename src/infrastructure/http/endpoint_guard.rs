@@ -742,6 +742,12 @@ impl ReqwestOAuthTransport {
 }
 
 impl Default for ReqwestOAuthTransport {
+    /// Prefer [`ReqwestOAuthTransport::new`], which returns the build failure instead.
+    #[allow(
+        clippy::expect_used,
+        reason = "`Default` cannot fail; the client build fails only when the TLS backend cannot load, \
+                  a broken host rather than bad input, and `new()` is the fallible path"
+    )]
     fn default() -> Self {
         Self::new().expect("reqwest client construction")
     }
