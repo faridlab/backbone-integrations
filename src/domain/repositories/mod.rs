@@ -5,27 +5,20 @@
 //! DDD Repository traits - define persistence contracts for aggregates.
 //! Implementations should be in the infrastructure layer.
 
-
-pub mod integration_connector_repository;
 pub mod integration_account_repository;
+pub mod integration_connector_repository;
 pub mod integration_event_repository;
 
 // Re-exports
-pub use integration_connector_repository::{
-    IntegrationConnectorRepository,
-    IntegrationConnectorPaginationParams,
-    IntegrationConnectorPaginatedResult,
-    IntegrationConnectorFilter,
-};
 pub use integration_account_repository::{
-    IntegrationAccountRepository,
-    IntegrationAccountPaginationParams,
-    IntegrationAccountPaginatedResult,
-    IntegrationAccountFilter,
+    IntegrationAccountFilter, IntegrationAccountPaginatedResult,
+    IntegrationAccountPaginationParams, IntegrationAccountRepository,
+};
+pub use integration_connector_repository::{
+    IntegrationConnectorFilter, IntegrationConnectorPaginatedResult,
+    IntegrationConnectorPaginationParams, IntegrationConnectorRepository,
 };
 pub use integration_event_repository::{
+    IntegrationEventFilter, IntegrationEventPaginatedResult, IntegrationEventPaginationParams,
     IntegrationEventRepository,
-    IntegrationEventPaginationParams,
-    IntegrationEventPaginatedResult,
-    IntegrationEventFilter,
 };

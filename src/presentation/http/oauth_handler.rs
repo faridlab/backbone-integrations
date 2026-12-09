@@ -44,7 +44,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::application::service::integrations_oauth::{
-    AuthorizeRequest, AuthorizeResponse, CompleteOutcome, CompleteRequest, IntegrationsOauthService,
+    AuthorizeRequest, CompleteRequest, IntegrationsOauthService,
     OauthError,
 };
 

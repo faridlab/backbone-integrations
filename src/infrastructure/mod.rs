@@ -4,6 +4,5 @@
 
 pub mod persistence;
 
-
 // This directory's extension (hand-written; ADR-0031).
 include!("mod.ext.rs");

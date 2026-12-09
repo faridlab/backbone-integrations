@@ -58,7 +58,7 @@ use crate::application::service::integrations_oauth_ports::{
 };
 use crate::infrastructure::http::{
     EndpointOverrides, OAuthClientConfigs, OAuthTransport, ProviderRegistry, TokenRequestForm,
-    TransportFailure, ValidatedEndpoints,
+    ValidatedEndpoints,
 };
 
 /// How long a minted state stays verifiable (seconds). Tier-A capability
